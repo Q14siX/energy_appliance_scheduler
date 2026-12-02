@@ -2,9 +2,7 @@
   "domain": "energy_appliance_scheduler",
   "name": "Energy Appliance Scheduler",
   "after_dependencies": [
-    "alexa_media",
-    "energy_price_insights",
-    "energy_storage_control"
+    "alexa_media"
   ],
   "codeowners": [
     "@Q14siX"
@@ -14,5 +12,5 @@
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/Q14siX/energy_appliance_scheduler/issues",
-  "version": "20261202.180743"
+  "version": "20261202.181942"
 }
