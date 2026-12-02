@@ -6,7 +6,7 @@
 
 <a href="https://buymeacoffee.com/q14six"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="200"></a>
 
-**Energy Appliance Scheduler** ist eine native Home-Assistant-Integration zur zeit- und strompreisabhängigen Steuerung von Waschmaschinen, Trocknern, Geschirrspülern und weiteren Geräten. Sie nutzt die von `energy_storage_control` bereitgestellten Günstigphasen und Strompreise und verwaltet mehrere Geräte innerhalb eines einzigen Integrationseintrags.
+**Energy Appliance Scheduler** ist eine native Home-Assistant-Integration zur zeit- und strompreisabhängigen Steuerung von Waschmaschinen, Trocknern, Geschirrspülern und weiteren Geräten. Sie nutzt die von **Energy Price Insights** oder **Energy Storage Control** bereitgestellten Günstigphasen und Strompreise und verwaltet mehrere Geräte innerhalb eines einzigen Integrationseintrags.
 
 Die Integration legt **keine `input_boolean`-, `input_select`-, `input_datetime`- oder sonstigen Helfer** an. Alle Bedienelemente werden als native Home-Assistant-Entitäten erzeugt.
 
@@ -26,19 +26,23 @@ Kurze GitHub-Beschreibung:
 
 - [Home Assistant](https://www.home-assistant.io/) **2026.7 oder neuer**
 - [HACS](https://github.com/hacs/integration) für die empfohlene Installation und Aktualisierung
-- zwingend erforderlich: [Energy Storage Control](https://github.com/Q14siX/energy_storage_control) von **Q14siX**, installiert und vollständig eingerichtet
-- folgende Entitäten aus **Energy Storage Control**:
-  - `sensor.esc_…_favorable_phase`
-  - `binary_sensor.esc_…_favorable_now`
-  - `sensor.esc_…_current_price`
+- eine eingerichtete Preisquelle mit Preisen in EUR/kWh:
+  [Energy Price Insights](https://github.com/Q14siX/energy_price_insights)
+  oder [Energy Storage Control](https://github.com/Q14siX/energy_storage_control)
+- drei Entitäten derselben Preisquelle:
+
+  | Entität | Energy Price Insights | Energy Storage Control |
+  | --- | --- | --- |
+  | Aktuelle oder nächste Günstigphase | `sensor.epi_…_favorable_phase` | `sensor.esc_…_favorable_phase` |
+  | Aktuell günstig | `binary_sensor.epi_…_favorable_now` | `binary_sensor.esc_…_favorable_now` |
+  | Aktueller Strompreis | `sensor.epi_…_current_price` | `sensor.esc_…_current_price` |
+
 - für Sprachausgaben optional: [Alexa Media Player](https://github.com/alandtse/alexa_media_player) (`alexa_media`), installiert und eingerichtet
 - bei Geräten aus dem Home-Connect-Ökosystem optional: die in Home Assistant enthaltene [Home-Connect-Integration](https://www.home-assistant.io/integrations/home_connect/)
 
-**Energy Appliance Scheduler ist ohne Energy Storage Control nicht funktionsfähig**, da die Günstigphasen und Strompreisdaten von dieser Integration bereitgestellt werden.
-
 ## Installation über HACS
 
-Die empfohlene Installation und Aktualisierung erfolgt über [HACS](https://github.com/hacs/integration). Vor der Einrichtung von Energy Appliance Scheduler muss außerdem [Energy Storage Control](https://github.com/Q14siX/energy_storage_control) installiert und vollständig eingerichtet sein.
+Die empfohlene Installation und Aktualisierung erfolgt über [HACS](https://github.com/hacs/integration). Vor der Einrichtung von Energy Appliance Scheduler muss eine der oben genannten Preisquellen eingerichtet sein.
 
 ### Repository als benutzerdefiniertes Repository hinzufügen
 
@@ -100,7 +104,7 @@ Die Integration kann nur einmal eingerichtet werden. Innerhalb dieses einen Inte
 
 Bei der Grundeinrichtung werden ausgewählt:
 
-- Günstigphasensensor aus `energy_storage_control`
+- Günstigphasensensor aus der gewählten Preisquelle
 - Binärsensor **Aktuell günstig**
 - Sensor **Aktueller Strompreis**
 - optional ein oder mehrere Alexa-Geräte
@@ -110,6 +114,14 @@ Bei der Grundeinrichtung werden ausgewählt:
 - bearbeitbare Alexa-Texte
 
 Nach Abschluss der Grundeinrichtung wird das erste zu steuernde Gerät angelegt.
+
+### Bestehende Einrichtung auf Energy Price Insights umstellen
+
+Öffne unter **Einstellungen → Geräte & Dienste → Energy Appliance Scheduler** die Option
+**Konfigurieren**. Wähle die drei `epi_…`-Entitäten desselben Energy-Price-Insights-Geräts
+und speichere den Dialog einschließlich der Alexa-Texte. Die angelegten Geräte und ihre
+Aktionen bleiben erhalten. Bei mehreren Energy-Price-Insights-Geräten wähle alle drei
+Entitäten des Tarifs oder Haushalts, den der Scheduler verwenden soll.
 
 ## Alexa-Ruhezeit und Ansagelautstärke
 
@@ -241,11 +253,11 @@ Optional:
 
 Wird die Startfreigabe während einer bereits aktiven Günstigphase eingeschaltet, startet das Gerät unmittelbar nach der Aktivierungsansage.
 
-Ist noch keine Günstigphase aktiv, plant die Integration den Start für die nächste von `energy_storage_control` gemeldete Günstigphase. Sobald `binary_sensor.esc_…_favorable_now` aktiv wird, werden die konfigurierten Aktionen ausgeführt.
+Ist noch keine Günstigphase aktiv, plant die Integration den Start für die nächste von der gewählten Preisquelle gemeldete Günstigphase. Sobald der gewählte Binärsensor **Aktuell günstig** aktiv wird, werden die konfigurierten Aktionen ausgeführt.
 
 ### Fester Zeitpunkt
 
-Der Nutzer legt einen festen Startzeitpunkt fest. Dieser Startmodus ist **nicht vom Strompreis abhängig**. Die Startfreigabe wird auch dann angenommen und das Gerät zum gewählten Zeitpunkt gestartet, wenn für diesen Zeitpunkt kein Preis im ESC-Sensor vorhanden ist.
+Der Nutzer legt einen festen Startzeitpunkt fest. Dieser Startmodus ist **nicht vom Strompreis abhängig**. Die Startfreigabe wird auch dann angenommen und das Gerät zum gewählten Zeitpunkt gestartet, wenn für diesen Zeitpunkt kein Preis in der gewählten Preisquelle vorhanden ist.
 
 Liegt ein passender 15-Minuten-Preis vor, wird er ausschließlich informativ im Sensor **Geplanter Strompreis**, im Log und gegebenenfalls in der Alexa-Meldung verwendet. Er ist keine Startbedingung und verändert den festgelegten Startzeitpunkt nicht.
 
@@ -259,11 +271,11 @@ Ist ein Betriebszustandssensor konfiguriert, wartet die Integration anschließen
 
 ## Strompreisermittlung
 
-Bei einem Start zur **aktuellen oder nächsten Günstigphase** ist ein gültiger Preis erforderlich, weil die Planung ausdrücklich auf den von `energy_storage_control` bereitgestellten Günstigphasen und Preisdaten beruht.
+Bei einem Start zur **aktuellen oder nächsten Günstigphase** ist ein gültiger Preis erforderlich, weil die Planung ausdrücklich auf den von der gewählten Preisquelle bereitgestellten Günstigphasen und Preisdaten beruht.
 
 Bei einem **festen Zeitpunkt** wird der Strompreis dagegen nicht kontrolliert und ist keine Voraussetzung für den Start. Ein vorhandener Preis wird nur informativ aus dem passenden 15-Minuten-Eintrag des Attributs `data` gelesen. Fehlt dieser Eintrag, bleibt der feste Start trotzdem aktiv und wird zum vorgegebenen Zeitpunkt ausgeführt.
 
-Beim tatsächlichen Start wird – sofern verfügbar – zusätzlich der aktuelle numerische Zustand von `sensor.esc_…_current_price` ausgewertet, damit Log, Sensor und Alexa-Meldung den zu diesem Zeitpunkt gültigen Preis nennen können. Ein fehlender Preis darf einen festen Zeitstart jedoch niemals verhindern.
+Beim tatsächlichen Start wird – sofern verfügbar – zusätzlich der aktuelle numerische Zustand des gewählten Strompreissensors ausgewertet, damit Log, Sensor und Alexa-Meldung den zu diesem Zeitpunkt gültigen Preis nennen können. Ein fehlender Preis darf einen festen Zeitstart jedoch niemals verhindern.
 
 ## Protokollierung im Home-Assistant-Log
 
@@ -313,9 +325,9 @@ Nach einer Änderung der Logger-Konfiguration muss Home Assistant vollständig n
 
 Dort können geändert werden:
 
-- ESC-Günstigphasensensor
-- ESC-Binärsensor **Aktuell günstig**
-- ESC-Strompreissensor
+- Günstigphasensensor
+- Binärsensor **Aktuell günstig**
+- Strompreissensor
 - Alexa-Geräte
 - Alexa-Ausgabeart
 - sämtliche Alexa-Texte
@@ -336,6 +348,7 @@ Im Integrationseintrag kann jeder Geräte-Untereintrag separat bearbeitet oder g
 ## Weiterführende Links
 
 - [Energy Appliance Scheduler auf GitHub](https://github.com/Q14siX/energy_appliance_scheduler)
+- [Energy Price Insights auf GitHub](https://github.com/Q14siX/energy_price_insights)
 - [Energy Storage Control auf GitHub](https://github.com/Q14siX/energy_storage_control)
 - [HACS auf GitHub](https://github.com/hacs/integration)
 - [Alexa Media Player auf GitHub](https://github.com/alandtse/alexa_media_player)
