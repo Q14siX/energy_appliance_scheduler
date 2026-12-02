@@ -2,9 +2,8 @@
   "domain": "energy_appliance_scheduler",
   "name": "Energy Appliance Scheduler",
   "after_dependencies": [
-    "alexa_media"
-  ],
-  "dependencies": [
+    "alexa_media",
+    "energy_price_insights",
     "energy_storage_control"
   ],
   "codeowners": [

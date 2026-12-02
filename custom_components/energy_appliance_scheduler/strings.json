@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Set up Energy Appliance Scheduler",
-        "description": "Select the Energy Storage Control entities and configure Alexa devices, quiet hours and output volume. The settings form opens directly without an additional confirmation page.",
+        "description": "Select all three entities from the same Energy Price Insights or Energy Storage Control source, then configure the Alexa output.",
         "data": {
           "favorable_phase_sensor": "Current/next favorable-phase sensor",
           "favorable_now_sensor": "Currently favorable binary sensor",
@@ -17,7 +17,7 @@
           "alexa_volume_percent": "Alexa message volume"
         },
         "data_description": {
-          "price_sensor": "Use the ESC current-price sensor. Price data is required for favorable-phase starts and is only informational for fixed-time starts; a missing price never blocks a fixed-time start.",
+          "price_sensor": "Select the current electricity price sensor in EUR/kWh. Fixed-time starts also work when price data is unavailable.",
           "alexa_media_players": "Activation, plan changes, cancellation, start and errors are spoken on these devices.",
           "alexa_quiet_hours_enabled": "During quiet hours, messages remain in the Home Assistant log but are not spoken on Alexa devices.",
           "alexa_quiet_hours_start": "Time from which Alexa output is suppressed. The interval may cross midnight.",
@@ -42,20 +42,22 @@
       "at_least_one_alexa": "Select at least one Alexa device.",
       "message_required": "Enter an Alexa text.",
       "invalid_message_template": "The text contains an unsupported or malformed placeholder.",
-      "quiet_hours_identical": "The start and end of Alexa quiet hours must be different."
+      "quiet_hours_identical": "The start and end of Alexa quiet hours must be different.",
+      "invalid_insights_sources": "Select the favorable phase sensor, binary sensor and current price from the same Energy Price Insights device.",
+      "eur_required": "Select a price source in EUR/kWh."
     },
     "abort": {
       "single_instance_allowed": "This integration can only be configured once.",
-      "energy_storage_control_required": "Energy Storage Control must be installed and configured first.",
       "alexa_media_required": "Alexa Media Player must be installed and configured first.",
-      "already_configured": "The integration is already configured."
+      "already_configured": "The integration is already configured.",
+      "price_source_required": "Set up Energy Price Insights or Energy Storage Control first."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Configure global settings",
-        "description": "Change the Energy Storage Control sources, Alexa targets, quiet hours, output volume or output type.",
+        "description": "Change the price source (Energy Price Insights or Energy Storage Control) or the Alexa settings.",
         "data": {
           "favorable_phase_sensor": "Current/next favorable-phase sensor",
           "favorable_now_sensor": "Currently favorable binary sensor",
@@ -72,7 +74,7 @@
           "alexa_quiet_hours_start": "Time from which Alexa output is suppressed. The interval may cross midnight.",
           "alexa_quiet_hours_end": "Time at which Alexa output resumes.",
           "alexa_volume_percent": "Before each message, the selected Alexa devices are set to this volume. The device volume remains at this level afterwards.",
-          "price_sensor": "Use the ESC current-price sensor. Price data is required for favorable-phase starts and is only informational for fixed-time starts; a missing price never blocks a fixed-time start."
+          "price_sensor": "Select the current electricity price sensor in EUR/kWh. Fixed-time starts also work when price data is unavailable."
         }
       },
       "alexa_texts": {
@@ -92,7 +94,9 @@
       "at_least_one_alexa": "Select at least one Alexa device.",
       "message_required": "Enter an Alexa text.",
       "invalid_message_template": "The text contains an unsupported or malformed placeholder.",
-      "quiet_hours_identical": "The start and end of Alexa quiet hours must be different."
+      "quiet_hours_identical": "The start and end of Alexa quiet hours must be different.",
+      "invalid_insights_sources": "Select the favorable phase sensor, binary sensor and current price from the same Energy Price Insights device.",
+      "eur_required": "Select a price source in EUR/kWh."
     }
   },
   "config_subentries": {

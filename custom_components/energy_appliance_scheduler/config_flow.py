@@ -20,6 +20,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.script import async_validate_actions_config
 
 from .const import (
@@ -55,11 +56,12 @@ from .const import (
     DEFAULT_RUNNING_STATES,
     DEFAULT_START_CONFIRMATION_TIMEOUT,
     DOMAIN,
-    ESC_DOMAIN,
+    EPI_DOMAIN,
     MAX_ALEXA_VOLUME_PERCENT,
     MAX_START_CONFIRMATION_TIMEOUT,
     MIN_ALEXA_VOLUME_PERCENT,
     MIN_START_CONFIRMATION_TIMEOUT,
+    PRICE_SOURCE_DOMAINS,
     PROGRAM_BEHAVIOR_SELECT_STARTS_DEVICE,
     PROGRAM_BEHAVIORS,
     SUBENTRY_TYPE_APPLIANCE,
@@ -84,6 +86,19 @@ def _marker(key: str, defaults: dict[str, Any], *, required: bool = True):
     if key in defaults and defaults[key] is not None:
         return marker(key, description={"suggested_value": defaults[key]})
     return marker(key)
+
+
+def _price_source_selector(domain: str) -> selector.EntitySelector:
+    """Offer entities from either supported price integration."""
+    return selector.EntitySelector(
+        selector.EntitySelectorConfig(
+            domain=domain,
+            filter=[
+                {"integration": integration, "domain": domain}
+                for integration in PRICE_SOURCE_DOMAINS
+            ],
+        )
+    )
 
 
 def _default_alexa_texts(hass: HomeAssistant) -> dict[str, str]:
@@ -142,14 +157,14 @@ def _main_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     defaults.setdefault(CONF_ALEXA_VOLUME_PERCENT, DEFAULT_ALEXA_VOLUME_PERCENT)
     return vol.Schema(
         {
-            _marker(CONF_FAVORABLE_PHASE_SENSOR, defaults): _entity_selector(
-                integration=ESC_DOMAIN, domain="sensor"
+            _marker(CONF_FAVORABLE_PHASE_SENSOR, defaults): _price_source_selector(
+                "sensor"
             ),
-            _marker(CONF_FAVORABLE_NOW_SENSOR, defaults): _entity_selector(
-                integration=ESC_DOMAIN, domain="binary_sensor"
+            _marker(CONF_FAVORABLE_NOW_SENSOR, defaults): _price_source_selector(
+                "binary_sensor"
             ),
-            _marker(CONF_PRICE_SENSOR, defaults): _entity_selector(
-                integration=ESC_DOMAIN, domain="sensor"
+            _marker(CONF_PRICE_SENSOR, defaults): _price_source_selector(
+                "sensor"
             ),
             _marker(CONF_ALEXA_MEDIA_PLAYERS, defaults): _entity_selector(
                 integration=ALEXA_DOMAIN, domain="media_player", multiple=True
@@ -236,8 +251,38 @@ def _appliance_control_schema(defaults: dict[str, Any] | None = None) -> vol.Sch
     )
 
 
-def _validate_main_input(user_input: dict[str, Any]) -> dict[str, str]:
+def _validate_main_input(
+    hass: HomeAssistant, user_input: dict[str, Any]
+) -> dict[str, str]:
     errors: dict[str, str] = {}
+    registry = er.async_get(hass)
+    source_suffixes = {
+        CONF_FAVORABLE_PHASE_SENSOR: "_next_favorable_start",
+        CONF_FAVORABLE_NOW_SENSOR: "_favorable_now",
+        CONF_PRICE_SENSOR: "_current_price",
+    }
+    sources = {
+        key: registry.async_get(user_input[key]) for key in source_suffixes
+    }
+    if any(entry and entry.platform == EPI_DOMAIN for entry in sources.values()):
+        prefixes = {
+            entry.unique_id.removesuffix(source_suffixes[key])
+            for key, entry in sources.items()
+            if entry is not None
+            and entry.platform == EPI_DOMAIN
+            and entry.unique_id.endswith(source_suffixes[key])
+        }
+        if len(prefixes) != 1 or any(
+            entry is None
+            or entry.platform != EPI_DOMAIN
+            or not entry.unique_id.endswith(source_suffixes[key])
+            for key, entry in sources.items()
+        ):
+            errors["base"] = "invalid_insights_sources"
+        else:
+            price_state = hass.states.get(user_input[CONF_PRICE_SENSOR])
+            if price_state and price_state.attributes.get("currency") not in (None, "EUR"):
+                errors[CONF_PRICE_SENSOR] = "eur_required"
     if not user_input.get(CONF_ALEXA_MEDIA_PLAYERS):
         errors[CONF_ALEXA_MEDIA_PLAYERS] = "at_least_one_alexa"
     if (
@@ -354,8 +399,11 @@ class EnergyApplianceSchedulerConfigFlow(ConfigFlow, domain=DOMAIN):
         """Show the actual settings directly, without a confirmation step."""
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
-        if not self.hass.config_entries.async_entries(ESC_DOMAIN):
-            return self.async_abort(reason="energy_storage_control_required")
+        if not any(
+            self.hass.config_entries.async_entries(domain)
+            for domain in PRICE_SOURCE_DOMAINS
+        ):
+            return self.async_abort(reason="price_source_required")
         if not self.hass.config_entries.async_entries(ALEXA_DOMAIN):
             return self.async_abort(reason="alexa_media_required")
 
@@ -363,7 +411,7 @@ class EnergyApplianceSchedulerConfigFlow(ConfigFlow, domain=DOMAIN):
         normalized_input: dict[str, Any] | None = None
         if user_input is not None:
             normalized_input = _normalize_main_input(user_input)
-            errors = _validate_main_input(normalized_input)
+            errors = _validate_main_input(self.hass, normalized_input)
             if not errors:
                 self._data.update(normalized_input)
                 return await self.async_step_alexa_texts()
@@ -407,7 +455,7 @@ class SchedulerOptionsFlow(OptionsFlow):
         normalized_input: dict[str, Any] | None = None
         if user_input is not None:
             normalized_input = _normalize_main_input(user_input)
-            errors = _validate_main_input(normalized_input)
+            errors = _validate_main_input(self.hass, normalized_input)
             if not errors:
                 self._data.update(normalized_input)
                 return await self.async_step_alexa_texts()

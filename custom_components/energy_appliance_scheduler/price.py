@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
@@ -18,6 +18,7 @@ class PriceSlot:
 
     start: datetime
     price_eur_per_kwh: float
+    end: datetime | None = None
 
 
 def parse_datetime(value: Any) -> datetime | None:
@@ -85,20 +86,26 @@ def collect_price_slots(*attribute_sets: Mapping[str, Any]) -> list[PriceSlot]:
                     break
             if price is None:
                 continue
-            by_start[start] = PriceSlot(start=start, price_eur_per_kwh=price)
+            start = start.astimezone(UTC)
+            end = parse_datetime(item.get("end_time"))
+            if end is not None:
+                end = end.astimezone(UTC)
+                if end <= start:
+                    continue
+            by_start[start] = PriceSlot(start=start, price_eur_per_kwh=price, end=end)
     return sorted(by_start.values(), key=lambda slot: slot.start)
 
 
 def price_at(slots: list[PriceSlot], moment: datetime) -> float | None:
     """Return the price applicable at a requested moment.
 
-    Slot boundaries are inferred from adjacent timestamps. For the last slot, the
-    previous interval is reused; 15 minutes is used when no interval is available.
+    Use explicit ends when supplied. For legacy data, infer slot length from
+    adjacent timestamps, using 15 minutes if only one timestamp is available.
     """
     if not slots:
         return None
 
-    target = dt_util.as_local(moment)
+    target = moment.astimezone(UTC)
     intervals = [
         slots[index + 1].start - slots[index].start
         for index in range(len(slots) - 1)
@@ -107,7 +114,7 @@ def price_at(slots: list[PriceSlot], moment: datetime) -> float | None:
     nominal_interval = min(intervals) if intervals else timedelta(minutes=15)
 
     for index, slot in enumerate(slots):
-        nominal_end = slot.start + nominal_interval
+        nominal_end = slot.end or slot.start + nominal_interval
         if index + 1 < len(slots):
             end = min(slots[index + 1].start, nominal_end)
         else:
@@ -118,14 +125,14 @@ def price_at(slots: list[PriceSlot], moment: datetime) -> float | None:
 
 
 def current_state_price(state_value: str | None) -> float | None:
-    """Parse the current numeric state of an ESC price sensor."""
+    """Parse the current numeric state of a price sensor."""
     return _as_float(state_value)
 
 
 def favorable_window(
     attributes: Mapping[str, Any],
 ) -> tuple[datetime, datetime | None] | None:
-    """Extract the current or next favorable phase from ESC attributes."""
+    """Extract the current or next favorable phase from sensor attributes."""
     start = parse_datetime(attributes.get("favorable_from"))
     if start is None:
         return None

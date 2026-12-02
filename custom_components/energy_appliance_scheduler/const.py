@@ -9,6 +9,8 @@ NAME = "Energy Appliance Scheduler"
 MANUFACTURER = "Q14siX"
 MODEL = "Energy-controlled appliance"
 ESC_DOMAIN = "energy_storage_control"
+EPI_DOMAIN = "energy_price_insights"
+PRICE_SOURCE_DOMAINS = (ESC_DOMAIN, EPI_DOMAIN)
 ALEXA_DOMAIN = "alexa_media"
 
 PLATFORMS: tuple[Platform, ...] = (
