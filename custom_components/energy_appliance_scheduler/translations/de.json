@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Energy Appliance Scheduler einrichten",
-        "description": "Wähle die Entitäten von Energy Storage Control aus und konfiguriere Alexa-Geräte, Ruhezeit und Ansagelautstärke. Eine zusätzliche Bestätigungsseite wird nicht angezeigt.",
+        "description": "Wähle die drei Entitäten derselben Preisquelle aus Energy Price Insights oder Energy Storage Control und konfiguriere die Alexa-Ausgabe.",
         "data": {
           "favorable_phase_sensor": "Sensor für aktuelle/nächste Günstigphase",
           "favorable_now_sensor": "Binärsensor ‚Aktuell günstig‘",
@@ -17,7 +17,7 @@
           "alexa_volume_percent": "Lautstärke der Alexa-Meldungen"
         },
         "data_description": {
-          "price_sensor": "Verwende den ESC-Sensor für den aktuellen Strompreis. Die Preisdaten sind für Günstigphasenstarts erforderlich und werden bei festen Zeitstarts nur informativ verwendet; ein fehlender Preis verhindert einen festen Zeitstart nicht.",
+          "price_sensor": "Wähle den Sensor für den aktuellen Strompreis in EUR/kWh. Ein fester Zeitstart funktioniert auch ohne Preisdaten.",
           "alexa_media_players": "Auf diesen Geräten werden Aktivierung, Planänderung, Abbruch, tatsächlicher Start und Fehler angesagt.",
           "alexa_quiet_hours_enabled": "Während der Ruhezeit bleiben Meldungen im Home-Assistant-Log erhalten, werden aber nicht über Alexa ausgegeben.",
           "alexa_quiet_hours_start": "Ab diesem Zeitpunkt werden Alexa-Ausgaben unterdrückt. Der Zeitraum darf über Mitternacht hinausgehen.",
@@ -42,20 +42,22 @@
       "at_least_one_alexa": "Wähle mindestens ein Alexa-Gerät aus.",
       "message_required": "Gib einen Alexa-Text ein.",
       "invalid_message_template": "Der Text enthält einen unbekannten oder fehlerhaften Platzhalter.",
-      "quiet_hours_identical": "Beginn und Ende der Alexa-Ruhezeit müssen unterschiedlich sein."
+      "quiet_hours_identical": "Beginn und Ende der Alexa-Ruhezeit müssen unterschiedlich sein.",
+      "invalid_insights_sources": "Wähle den Günstigphasensensor, den Binärsensor und den aktuellen Strompreis aus demselben Energy-Price-Insights-Gerät.",
+      "eur_required": "Wähle eine Preisquelle in EUR/kWh."
     },
     "abort": {
       "single_instance_allowed": "Diese Integration kann nur einmal eingerichtet werden.",
-      "energy_storage_control_required": "Energy Storage Control muss zuerst installiert und eingerichtet werden.",
       "alexa_media_required": "Alexa Media Player muss zuerst installiert und eingerichtet werden.",
-      "already_configured": "Die Integration ist bereits eingerichtet."
+      "already_configured": "Die Integration ist bereits eingerichtet.",
+      "price_source_required": "Richte zuerst Energy Price Insights oder Energy Storage Control ein."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Globale Einstellungen konfigurieren",
-        "description": "Ändere die Energy-Storage-Control-Quellen, Alexa-Ziele, Ruhezeit, Ansagelautstärke oder Ausgabeart.",
+        "description": "Ändere die Preisquelle (Energy Price Insights oder Energy Storage Control) oder die Alexa-Einstellungen.",
         "data": {
           "favorable_phase_sensor": "Sensor für aktuelle/nächste Günstigphase",
           "favorable_now_sensor": "Binärsensor ‚Aktuell günstig‘",
@@ -72,7 +74,7 @@
           "alexa_quiet_hours_start": "Ab diesem Zeitpunkt werden Alexa-Ausgaben unterdrückt. Der Zeitraum darf über Mitternacht hinausgehen.",
           "alexa_quiet_hours_end": "Ab diesem Zeitpunkt werden Alexa-Ausgaben wieder zugelassen.",
           "alexa_volume_percent": "Vor jeder Meldung werden die ausgewählten Alexa-Geräte auf diese Lautstärke eingestellt. Die Gerätelautstärke bleibt anschließend auf diesem Wert.",
-          "price_sensor": "Verwende den ESC-Sensor für den aktuellen Strompreis. Die Preisdaten sind für Günstigphasenstarts erforderlich und werden bei festen Zeitstarts nur informativ verwendet; ein fehlender Preis verhindert einen festen Zeitstart nicht."
+          "price_sensor": "Wähle den Sensor für den aktuellen Strompreis in EUR/kWh. Ein fester Zeitstart funktioniert auch ohne Preisdaten."
         }
       },
       "alexa_texts": {
@@ -92,7 +94,9 @@
       "at_least_one_alexa": "Wähle mindestens ein Alexa-Gerät aus.",
       "message_required": "Gib einen Alexa-Text ein.",
       "invalid_message_template": "Der Text enthält einen unbekannten oder fehlerhaften Platzhalter.",
-      "quiet_hours_identical": "Beginn und Ende der Alexa-Ruhezeit müssen unterschiedlich sein."
+      "quiet_hours_identical": "Beginn und Ende der Alexa-Ruhezeit müssen unterschiedlich sein.",
+      "invalid_insights_sources": "Wähle den Günstigphasensensor, den Binärsensor und den aktuellen Strompreis aus demselben Energy-Price-Insights-Gerät.",
+      "eur_required": "Wähle eine Preisquelle in EUR/kWh."
     }
   },
   "config_subentries": {

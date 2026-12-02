@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_track_point_in_time,
     async_track_state_change_event,
@@ -23,6 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ALEXA_TEXT_KEYS,
+    EPI_DOMAIN,
     CONF_ALEXA_MEDIA_PLAYERS,
     CONF_ALEXA_MESSAGE_TYPE,
     CONF_ALEXA_QUIET_HOURS_ENABLED,
@@ -172,6 +174,20 @@ class SchedulerRuntime:
         self.managers: dict[str, ApplianceManager] = {}
         self._stored: dict[str, Any] = {}
         self._unsub_sources: Callable[[], None] | None = None
+        registry = er.async_get(hass)
+        price_entry = registry.async_get(self.price_sensor)
+        self._insights_price_source = (
+            price_entry is not None and price_entry.platform == EPI_DOMAIN
+        )
+        self._forecast_sensors: list[str] = []
+        if self._insights_price_source and price_entry is not None:
+            prefix = price_entry.unique_id.removesuffix("_current_price")
+            for day in ("today", "tomorrow"):
+                entity_id = registry.async_get_entity_id(
+                    "sensor", EPI_DOMAIN, f"{prefix}_forecast_{day}"
+                )
+                if entity_id is not None:
+                    self._forecast_sensors.append(entity_id)
 
     @property
     def is_german(self) -> bool:
@@ -300,6 +316,7 @@ class SchedulerRuntime:
             self.favorable_phase_sensor,
             self.favorable_now_sensor,
             self.price_sensor,
+            *self._forecast_sensors,
         }
         for manager in self.managers.values():
             source_entities.update(manager.source_entities)
@@ -350,19 +367,19 @@ class SchedulerRuntime:
     def _source_changed(self, event: Event) -> None:
         """Refresh entity state and recalculate armed schedules."""
         entity_id = str(event.data.get("entity_id", ""))
-        esc_source = entity_id in {
+        price_source = entity_id in {
             self.favorable_phase_sensor,
             self.favorable_now_sensor,
             self.price_sensor,
+            *self._forecast_sensors,
         }
         for manager in self.managers.values():
             if entity_id in manager.source_entities:
                 manager.normalize_selected_program()
                 manager.notify_updated()
-            # Fixed-time starts are independent of ESC source updates. Only
-            # favorable-phase schedules are recalculated when ESC entities change.
+            # Only favorable-phase schedules are recalculated on price updates.
             if (
-                esc_source
+                price_source
                 and manager.state.armed
                 and not manager.executing
                 and manager.state.mode == MODE_NEXT_FAVORABLE
@@ -390,19 +407,35 @@ class SchedulerRuntime:
     def price_for(self, moment: datetime) -> float | None:
         """Find the EUR/kWh price applying at a requested timestamp."""
         price_state = self.hass.states.get(self.price_sensor)
-        favorable_state = self.hass.states.get(self.favorable_phase_sensor)
-        attribute_sets: list[Mapping[str, Any]] = []
-        if price_state is not None:
-            attribute_sets.append(price_state.attributes)
-        if favorable_state is not None:
-            attribute_sets.append(favorable_state.attributes)
+        if self._insights_price_source:
+            if (
+                price_state is None
+                or price_state.state == STATE_UNAVAILABLE
+                or price_state.attributes.get("currency") != "EUR"
+            ):
+                return None
+            # The current-price sensor's full intervals take precedence over
+            # daily or favorable-phase rows, which can be clipped to the window.
+            entity_ids = (*self._forecast_sensors, self.favorable_phase_sensor, self.price_sensor)
+        else:
+            entity_ids = (self.price_sensor, self.favorable_phase_sensor)
 
+        attribute_sets = [
+            state.attributes
+            for entity_id in entity_ids
+            if (state := self.hass.states.get(entity_id)) is not None
+            and state.state != STATE_UNAVAILABLE
+        ]
         price = price_at(collect_price_slots(*attribute_sets), moment)
         if price is not None:
             return price
 
         now = dt_util.now()
-        if price_state is not None and abs((moment - now).total_seconds()) <= 30 * 60:
+        if (
+            not self._insights_price_source
+            and price_state is not None
+            and abs((moment - now).total_seconds()) <= 30 * 60
+        ):
             return current_state_price(price_state.state)
         return None
 
@@ -410,6 +443,8 @@ class SchedulerRuntime:
         """Return the numeric state of the configured current-price sensor."""
         price_state = self.hass.states.get(self.price_sensor)
         if price_state is None:
+            return None
+        if self._insights_price_source and price_state.attributes.get("currency") != "EUR":
             return None
         return current_state_price(price_state.state)
 
@@ -805,7 +840,7 @@ class ApplianceManager:
             self.notify_updated()
 
     async def async_handle_source_update(self) -> None:
-        """Replan after ESC changes and immediately start in an active cheap phase."""
+        """Replan after price updates and start in an active cheap phase."""
         if not self.state.armed or self.executing:
             return
         try:
@@ -965,7 +1000,7 @@ class ApplianceManager:
         price_eur = self.runtime.price_for(start)
         if price_eur is None and self.state.mode == MODE_NEXT_FAVORABLE:
             raise PriceUnavailableError(
-                "Für den geplanten Günstigphasenstart liegt kein Strompreis im ESC-Sensor vor."
+                "Für den geplanten Günstigphasenstart liegt kein Strompreis vor."
             )
 
         self.cancel_timer()
